@@ -58,7 +58,7 @@ jobs:
         run: |
           pacman -S --needed --noconfirm ca-certificates
           pacman -S --noconfirm --needed ${{ inputs.packages }}
-          update ca-trust
+          update-ca-trust
 
       - name: Install bubblewrap
         run: pacman -S --noconfirm --needed bubblewrap
