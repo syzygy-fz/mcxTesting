@@ -1,0 +1,96 @@
+name: Build .mcx recipe (Arch Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: 'Recipe script to build (path in repo)'
+        required: true
+        type: string
+        default: 'buildScripts/runit.sh'
+      packages:
+        description: |
+          Arch packages to install (space-separated).
+          runit.sh:  gcc make curl
+          linux.sh:  gcc make bc flex bison perl dwarves kmod xz zstd curl openssl libelf
+          (dwarves provides pahole; gcc pulls in binutils for ld/objcopy/ar)
+        required: false
+        type: string
+        default: ''
+
+  workflow_call:
+    inputs:
+      script:
+        required: true
+        type: string
+      packages:
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ inputs.script }}
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      # --privileged is needed for bwrap's --unshare-user inside a container.
+      # Without it, bwrap relies on the host's unprivileged_userns_clone which
+      # is unreliable in Docker. The runner VM is ephemeral; no security cost.
+      options: --privileged
+    timeout-minutes: 360
+
+    steps:
+      - name: Refresh pacman
+        run: pacman -Syu --noconfirm
+
+      - name: Install git (needed by actions/checkout)
+        run: pacman -S --noconfirm --needed git
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install recipe packages
+        if: inputs.packages != ''
+        run: pacman -S --noconfirm --needed ${{ inputs.packages }}
+
+      - name: Install bubblewrap
+        run: pacman -S --noconfirm --needed bubblewrap
+
+      - name: Download mcx
+        run: |
+          curl -LfsS -o mcx \
+            https://github.com/adrian-pierce/mcx/releases/download/alpha/mcx
+          chmod +x mcx
+          ./mcx version
+
+      - name: Compute artifact name
+        id: artifact
+        run: |
+          name=$(basename "${{ inputs.script }}" .sh)
+          echo "name=mcx-${name}-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        timeout-minutes: 350
+        run: ./mcx build "${{ inputs.script }}" -y
+
+      - name: Verify output
+        if: success()
+        run: |
+          DIR=$(dirname "${{ inputs.script }}")
+          for f in "$DIR"/*.mcx; do
+            echo "=== $f ==="
+            ls -lh "$f"
+            file "$f"
+          done
+
+      - name: Upload artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: buildScripts/**/*.mcx
+          retention-days: 7
