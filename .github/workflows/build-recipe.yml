@@ -55,7 +55,10 @@ jobs:
 
       - name: Install recipe packages
         if: inputs.packages != ''
-        run: pacman -S --noconfirm --needed ${{ inputs.packages }}
+        run: |
+          pacman -S --needed --noconfirm ca-certificates
+          pacman -S --noconfirm --needed ${{ inputs.packages }}
+          update ca-trust
 
       - name: Install bubblewrap
         run: pacman -S --noconfirm --needed bubblewrap
@@ -65,6 +68,7 @@ jobs:
           curl -LfsS -o mcx \
             https://github.com/adrian-pierce/mcx/releases/download/alpha/mcx
           chmod +x mcx
+          touch repository.toml
           ./mcx version
 
       - name: Compute artifact name
