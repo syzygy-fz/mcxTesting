@@ -38,7 +38,9 @@ install -Dm644 .config "$PKGDIR/boot/config-7.3.8"
 
 make INSTALL_MOD_PATH="$PKGDIR" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$PKGDIR"/lib/modules/*/build "$PKGDIR"/lib/modules/*/source
-make INSTALL_PATH="$PKGDIR/boot" install
+
+install -Dm644 arch/x86/boot/bzImage "$PKGDIR/boot/vmlinuz-7.3.8"
+install -Dm644 System.map "$PKGDIR/boot/System.map-7.3.8"
 
 cat > "$PKGDIR/metadata.toml" <<'EOF'
 name = "linux"
