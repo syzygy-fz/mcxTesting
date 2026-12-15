@@ -28,7 +28,7 @@ echo "92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec  linux.ta
 tar -xf linux.tar.xz
 cd linux-7.3.8
 
-curl -LfsS -o .config https://raw.githubusercontent.com/adrian-pierce/mcx/configs/linux_config.x86_64
+curl -LfsS -o .config https://raw.githubusercontent.com/adrian-pierce/mcx/main/configs/linux_config.x86_64
 echo "8cd138e323903cbed284b44296e2c25905dc99eed8ecc85bf56fd5664e93b8fd  .config" | sha256sum -c -
 
 make olddefconfig
