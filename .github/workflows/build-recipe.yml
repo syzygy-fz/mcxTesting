@@ -1,4 +1,4 @@
-name: Build .mcx recipe (Arch Linux)
+name: Build .mcx recipe
 
 on:
   workflow_dispatch:
@@ -7,13 +7,10 @@ on:
         description: 'Recipe script to build (path in repo)'
         required: true
         type: string
-        default: 'buildScripts/runit.sh'
+        default: 'buildScripts/linux.sh'
       packages:
         description: |
-          Arch packages to install (space-separated).
-          runit.sh:  gcc make curl
-          linux.sh:  gcc make bc flex bison perl dwarves kmod xz zstd curl openssl libelf
-          (dwarves provides pahole; gcc pulls in binutils for ld/objcopy/ar)
+          Arch packages to install (space-separated)
         required: false
         type: string
         default: ''
@@ -37,9 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
-      # --privileged is needed for bwrap's --unshare-user inside a container.
-      # Without it, bwrap relies on the host's unprivileged_userns_clone which
-      # is unreliable in Docker. The runner VM is ephemeral; no security cost.
       options: --privileged
     timeout-minutes: 360
 
@@ -59,17 +53,11 @@ jobs:
           pacman -S --needed --noconfirm ca-certificates
           pacman -S --noconfirm --needed ${{ inputs.packages }}
           update-ca-trust
-
-      - name: Install bubblewrap
-        run: pacman -S --noconfirm --needed bubblewrap
+          pacman -S --noconfirm --needed bubblewrap tar file
 
       - name: Download mcx
         run: |
-          curl -LfsS -o mcx \
-            https://github.com/adrian-pierce/mcx/releases/download/v0.26.1-alpha/mcx
           chmod +x mcx
-          touch repository.toml
-          ./mcx version
 
       - name: Compute artifact name
         id: artifact
