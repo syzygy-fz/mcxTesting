@@ -66,7 +66,7 @@ jobs:
       - name: Download mcx
         run: |
           curl -LfsS -o mcx \
-            https://github.com/adrian-pierce/mcx/releases/download/0.26.1-alpha/mcx
+            https://github.com/adrian-pierce/mcx/releases/download/v0.26.1-alpha/mcx
           chmod +x mcx
           touch repository.toml
           ./mcx version
