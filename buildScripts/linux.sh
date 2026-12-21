@@ -39,7 +39,6 @@ rm -f "$PKGDIR"/lib/modules/*/build "$PKGDIR"/lib/modules/*/source
 
 install -Dm644 arch/x86/boot/bzImage "$PKGDIR/boot/vmlinuz-7.3.10-mcx"
 install -Dm644 System.map "$PKGDIR/boot/System.map-7.3.10-mcx"
-install -Dm644 WHENCE "$PKGDIR/lib/firmware/WHENCE"
 
 cat > "$PKGDIR/metadata.toml" <<'EOF'
 name = "linux"
