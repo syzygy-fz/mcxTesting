@@ -11,7 +11,6 @@ for arg in "$@"; do
 done
 
 if [ "$NOCONFIRM" != "1" ]; then
-    echo "IMPORTANT: Make sure build and runtime dependencies for Linux is present."
     printf "Continue? [y/N]: "
     read -r ans || ans=""
     case "$ans" in
@@ -21,30 +20,30 @@ if [ "$NOCONFIRM" != "1" ]; then
 fi
 
 cd "$SRCDIR"
+curl -LfsS -o linux-7.3.10.tar.xz https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.10.tar.xz
+echo "42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1  linux-7.3.10.tar.xz" | sha256sum -c -
 
-curl -LfsS -o linux.tar.xz https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz
-echo "92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec  linux.tar.xz" | sha256sum -c -
+tar --no-same-owner -xf linux-7.3.10.tar.xz
+cd "linux-7.3.10"
 
-tar -xf linux.tar.xz
-cd linux-7.3.8
-
-curl -LfsS -o .config https://raw.githubusercontent.com/adrian-pierce/mcx/main/configs/linux_config.x86_64
-echo "8cd138e323903cbed284b44296e2c25905dc99eed8ecc85bf56fd5664e93b8fd  .config" | sha256sum -c -
+curl -LfsS -o .config https://raw.githubusercontent.com/adrian-pierce/mcx/main/configs/linux.config
+echo "22d3b33b4503f67a1c696c4e2ee5930bd8db8942de21b9fa0636b1d76248ce7b  .config" | sha256sum -c -
 
 make olddefconfig
 make -j"$(nproc)"
 
-install -Dm644 .config "$PKGDIR/boot/config-7.3.8"
+install -Dm644 .config "$PKGDIR/boot/config-7.3.10-mcx"
 
 make INSTALL_MOD_PATH="$PKGDIR" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$PKGDIR"/lib/modules/*/build "$PKGDIR"/lib/modules/*/source
 
-install -Dm644 arch/x86/boot/bzImage "$PKGDIR/boot/vmlinuz-7.3.8"
-install -Dm644 System.map "$PKGDIR/boot/System.map-7.3.8"
+install -Dm644 arch/x86/boot/bzImage "$PKGDIR/boot/vmlinuz-7.3.10-mcx"
+install -Dm644 System.map "$PKGDIR/boot/System.map-7.3.10-mcx"
+install -Dm644 WHENCE "$PKGDIR/lib/firmware/WHENCE"
 
 cat > "$PKGDIR/metadata.toml" <<'EOF'
 name = "linux"
-version = "7.3.8"
+version = "7.3.10"
 release = 1
 description = "The Linux kernel image and modules"
 license = "GPL-2.0-only"
@@ -52,18 +51,16 @@ dependencies = ["linux-firmware", "kmod", "mkinitcpio"]
 conflicts = []
 
 post-install = """
-depmod -a 7.3.8
-mkinitcpio -k 7.3.8 -g /boot/initramfs-7.3.8.img
+depmod -a 7.3.10-mcx
+mkinitcpio -k 7.3.10-mcx -g /boot/initramfs-7.3.10-mcx.img
 """
 
 pre-remove = """
-case "$(uname -r 2>/dev/null)" in
-    7.3.8|7.3.8-*) exit 1 ;;
-esac
+[ "$(uname -r)" != "7.3.10-mcx" ] || exit 1
 """
 
 post-remove = """
-rm -f /boot/initramfs-7.3.8.img
-rm -rf /lib/modules/7.3.8
+rm -f /boot/initramfs-7.3.10-mcx.img
+rm -rf /lib/modules/7.3.10-mcx
 """
 EOF
