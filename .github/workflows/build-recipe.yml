@@ -1,4 +1,4 @@
-name: Build .mcx recipe
+name: Build mcx package
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         default: 'buildScripts/linux.sh'
       packages:
         description: |
-          Arch packages to install (space-separated)
+          Extra Arch packages to install (space-separated, e.g. "pcre2 acl")
         required: false
         type: string
         default: ''
@@ -41,48 +41,85 @@ jobs:
       - name: Refresh pacman
         run: pacman -Syu --noconfirm
 
-      - name: Install git (needed by actions/checkout)
-        run: pacman -S --noconfirm --needed git
+      - name: Install base packages
+        run: pacman -S --noconfirm --needed git base-devel xz ca-certificates
 
       - name: Checkout repository
-        uses: actions/checkout@v6.0.3
+        uses: actions/checkout@v4
 
       - name: Install recipe packages
         if: inputs.packages != ''
         run: |
-          pacman -S --needed --noconfirm ca-certificates
-          pacman -S --noconfirm --needed ${{ inputs.packages }}
+          set -euo pipefail
+          pacman -S --needed --noconfirm ${{ inputs.packages }}
           update-ca-trust
-          pacman -S --noconfirm --needed bubblewrap tar file
 
-      - name: Download mcx
+      - name: Prepare mcx-build
         run: |
-          chmod +x mcx
+          set -euo pipefail
+          if [ ! -e mcx-build ]; then
+            echo "::error::mcx-build not found at repository root"
+            exit 1
+          fi
+          chmod +x mcx-build
 
       - name: Compute artifact name
         id: artifact
         run: |
+          set -euo pipefail
           name=$(basename "${{ inputs.script }}" .sh)
           echo "name=mcx-${name}-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
 
+      - name: Cache source tree
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.mcx-src
+          key: mcx-src-${{ inputs.script }}-${{ github.run_id }}
+          restore-keys: |
+            mcx-src-${{ inputs.script }}-
+
       - name: Build
         timeout-minutes: 350
-        run: ./mcx build "${{ inputs.script }}" -y
+        env:
+          SRCDIR: ${{ github.workspace }}/.mcx-src
+        run: |
+          set -euo pipefail
+          ./mcx-build "${{ inputs.script }}"
 
       - name: Verify output
-        if: success()
         run: |
-          DIR=$(dirname "${{ inputs.script }}")
-          for f in "$DIR"/*.mcx; do
+          set -euo pipefail
+          shopt -s nullglob globstar
+          files=(**/*.mcx)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No .mcx files produced; listing workspace:"
+            ls -la
+            exit 1
+          fi
+          listing=$(mktemp)
+          for f in "${files[@]}"; do
             echo "=== $f ==="
             ls -lh "$f"
             file "$f"
+            xz -dc "$f" | tar -tf - > "$listing"
+            entries=$(wc -l < "$listing")
+            if [ "$entries" -lt 2 ]; then
+              echo "::error::Archive $f has only $entries entries — payload is likely empty"
+              rm -f "$listing"
+              exit 1
+            fi
+            if ! grep -qx 'metadata.toml' "$listing"; then
+              echo "::error::Archive $f is missing metadata.toml at archive root"
+              rm -f "$listing"
+              exit 1
+            fi
+            echo "  → $entries entries, metadata.toml present"
           done
+          rm -f "$listing"
 
       - name: Upload artifact
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.artifact.outputs.name }}
-          path: buildScripts/**/*.mcx
+          path: "**/*.mcx"
           retention-days: 7
