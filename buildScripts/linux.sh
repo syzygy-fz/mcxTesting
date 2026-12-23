@@ -1,23 +1,6 @@
 #!/bin/sh
 # linux.sh
-
-set -eu
-
-NOCONFIRM=0
-for arg in "$@"; do
-    case "$arg" in
-        --noconfirm|-y) NOCONFIRM=1 ;;
-    esac
-done
-
-if [ "$NOCONFIRM" != "1" ]; then
-    printf "Continue? [y/N]: "
-    read -r ans || ans=""
-    case "$ans" in
-        [Yy]|[Yy][Ee][Ss]) ;;
-        *) echo "INFO: Aborted" >&2; exit 1 ;;
-    esac
-fi
+set -euo pipefail
 
 cd "$SRCDIR"
 curl -LfsS -o linux-7.3.10.tar.xz https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.10.tar.xz
@@ -26,7 +9,7 @@ echo "42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1  linux-7.
 tar --no-same-owner -xf linux-7.3.10.tar.xz
 cd "linux-7.3.10"
 
-curl -LfsS -o .config https://raw.githubusercontent.com/adrian-pierce/mcx/main/configs/linux.config
+curl -LfsS -o .config https://raw.githubusercontent.com/adrian-pierce/mercury/main/misc/kernel_config
 echo "22d3b33b4503f67a1c696c4e2ee5930bd8db8942de21b9fa0636b1d76248ce7b  .config" | sha256sum -c -
 
 make olddefconfig
