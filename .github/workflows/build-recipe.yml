@@ -45,7 +45,7 @@ jobs:
         run: pacman -S --noconfirm --needed git base-devel xz ca-certificates
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install recipe packages
         if: inputs.packages != ''
